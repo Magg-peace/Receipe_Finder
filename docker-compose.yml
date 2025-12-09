@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: recipe-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: recipeuser
+      POSTGRES_PASSWORD: recipepass
+      POSTGRES_DB: recipedb
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U recipeuser -d recipedb']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: recipe-redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Uncomment when you're ready to add Algolia alternative (MeiliSearch)
+  # meilisearch:
+  #   image: getmeili/meilisearch:v1.5
+  #   container_name: recipe-search
+  #   restart: unless-stopped
+  #   environment:
+  #     MEILI_MASTER_KEY: your-master-key-change-this
+  #   ports:
+  #     - '7700:7700'
+  #   volumes:
+  #     - meilisearch_data:/meili_data
+
+volumes:
+  postgres_data:
+  redis_data:
+  # meilisearch_data:

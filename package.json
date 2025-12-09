@@ -1,0 +1,33 @@
+{
+  "name": "recipe-finder-app",
+  "version": "0.1.0",
+  "description": "AI-powered recipe finder application",
+  "private": true,
+  "workspaces": [
+    "web",
+    "mobile",
+    "backend"
+  ],
+  "scripts": {
+    "setup": "PowerShell -File setup-env.ps1",
+    "install:all": "npm install --legacy-peer-deps",
+    "dev": "npm run dev --workspaces",
+    "build": "npm run build --workspaces",
+    "test": "npm run test --workspaces",
+    "lint": "npm run lint --workspaces",
+    "format": "npm run format --workspaces"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  },
+  "keywords": [
+    "recipe",
+    "cooking",
+    "ai",
+    "pantry",
+    "meal-planning"
+  ],
+  "author": "",
+  "license": "MIT"
+}

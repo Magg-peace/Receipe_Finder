@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+python_packages/
+.npm-cache/
+.yarn-cache/
+
+# Environment
+.env.local
+.env.*.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Build
+dist/
+build/
+.next/
+.turbo/
+
+# Testing
+coverage/
+.nyc_output/
+
+# Misc
+.yarn-install-state.gz
+.yarn/cache/
