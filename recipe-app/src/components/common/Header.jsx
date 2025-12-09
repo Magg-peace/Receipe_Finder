@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { FaUser, FaSignOutAlt, FaCalendar, FaTrophy, FaBars, FaTimes } from 'react-icons/fa';
+import { useTheme } from '../../contexts/ThemeContext';
+import { FaUser, FaSignOutAlt, FaCalendar, FaTrophy, FaBars, FaTimes, FaSun, FaMoon } from 'react-icons/fa';
 
 const Header = () => {
-  const { currentUser, userProfile, logout } = useAuth();
+  const { currentUser, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const [showDropdown, setShowDropdown] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
 
@@ -59,44 +61,41 @@ const Header = () => {
             </NavLink>
           </nav>
 
-          {/* User Menu */}
+          {/* User Menu & Theme Toggler */}
           <div className="hidden md:flex items-center gap-4">
-            <div className="text-sm">
-              <div className="flex items-center gap-2 text-gray-600">
-                <span className="font-semibold">Level {userProfile?.level || 1}</span>
-                <span className="bg-orange-100 text-orange-600 px-2 py-1 rounded-full text-xs font-semibold">
-                  {userProfile?.points || 0} pts
-                </span>
-              </div>
-            </div>
-            
+            <button
+              onClick={toggleTheme}
+              className="text-gray-600 dark:text-gray-300 hover:text-orange-500 dark:hover:text-orange-400 transition"
+            >
+              {theme === 'light' ? <FaMoon size={20} /> : <FaSun size={20} />}
+            </button>
             <div className="relative">
               <button
                 onClick={() => setShowDropdown(!showDropdown)}
-                className="flex items-center gap-2 text-gray-700 hover:text-orange-500 transition"
+                className="flex items-center gap-2 text-gray-700 dark:text-gray-200 hover:text-orange-500 transition"
               >
-                {userProfile?.photoURL ? (
-                  <img src={userProfile.photoURL} alt="" className="w-8 h-8 rounded-full" />
+                {currentUser?.photoURL ? (
+                  <img src={currentUser.photoURL} alt="" className="w-8 h-8 rounded-full" />
                 ) : (
                   <div className="w-8 h-8 rounded-full bg-orange-500 flex items-center justify-center text-white font-semibold">
-                    {userProfile?.displayName?.[0] || 'U'}
+                    {currentUser?.displayName?.[0] || 'U'}
                   </div>
                 )}
-                <span className="font-medium">{userProfile?.displayName || 'User'}</span>
+                <span className="font-medium">{currentUser?.displayName || 'User'}</span>
               </button>
 
               {showDropdown && (
-                <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-xl py-2">
+                <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-xl py-2">
                   <Link
                     to="/profile"
                     onClick={() => setShowDropdown(false)}
-                    className="block px-4 py-2 text-gray-700 hover:bg-orange-50 flex items-center gap-2"
+                    className="block px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-orange-50 dark:hover:bg-gray-700 flex items-center gap-2"
                   >
                     <FaUser /> Profile
                   </Link>
                   <button
                     onClick={handleLogout}
-                    className="w-full text-left px-4 py-2 text-gray-700 hover:bg-orange-50 flex items-center gap-2"
+                    className="w-full text-left px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-orange-50 dark:hover:bg-gray-700 flex items-center gap-2"
                   >
                     <FaSignOutAlt /> Logout
                   </button>

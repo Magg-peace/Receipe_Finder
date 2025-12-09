@@ -18,9 +18,64 @@ const Onboarding = () => {
   const steps = [
     {
       title: "Welcome to RecipeFinder! 👋",
-      description: "Let's personalize your cooking experience",
+      description: "Smart Cooking Starts Here",
       icon: "🍳",
-      content: null
+      type: 'welcome',
+      content: (
+        <div className="text-center space-y-6">
+          <div className="text-6xl mb-4">🍳</div>
+          <h2 className="text-3xl font-bold text-orange-600">Smart Cooking Starts Here</h2>
+          <p className="text-lg text-gray-600">Discover thousands of recipes tailored to your taste and dietary needs</p>
+        </div>
+      )
+    },
+    {
+      title: "Search Recipes Easily",
+      description: "Find exactly what you're looking for",
+      icon: "🔍",
+      type: 'feature',
+      content: (
+        <div className="text-center space-y-6">
+          <div className="text-6xl mb-4">🔍</div>
+          <p className="text-lg text-gray-600">Search by ingredients, cuisine, or dietary preferences with voice support</p>
+        </div>
+      )
+    },
+    {
+      title: "Scan Ingredients",
+      description: "Use your camera to identify ingredients",
+      icon: "📸",
+      type: 'feature',
+      content: (
+        <div className="text-center space-y-6">
+          <div className="text-6xl mb-4">📸</div>
+          <p className="text-lg text-gray-600">Scan barcodes or use AI to recognize ingredients from your pantry</p>
+        </div>
+      )
+    },
+    {
+      title: "AI Meal Planner",
+      description: "Smart weekly meal planning",
+      icon: "📅",
+      type: 'feature',
+      content: (
+        <div className="text-center space-y-6">
+          <div className="text-6xl mb-4">📅</div>
+          <p className="text-lg text-gray-600">Auto-generate meal plans based on your health goals and pantry items</p>
+        </div>
+      )
+    },
+    {
+      title: "Smart Cooking Assistant",
+      description: "Step-by-step voice guidance",
+      icon: "🗣️",
+      type: 'feature',
+      content: (
+        <div className="text-center space-y-6">
+          <div className="text-6xl mb-4">🗣️</div>
+          <p className="text-lg text-gray-600">Hands-free cooking mode with voice commands and timers</p>
+        </div>
+      )
     },
     {
       title: "What's your dietary preference?",
@@ -89,10 +144,45 @@ const Onboarding = () => {
       )
     },
     {
+      title: "Daily Calorie Target",
+      description: "Set your daily calorie goal",
+      icon: "🔥",
+      content: (
+        <CalorieTarget 
+          value={preferences.calorieTarget || 2000}
+          onChange={(target) => setPreferences({...preferences, calorieTarget: target})}
+        />
+      )
+    },
+    {
       title: "All Set! 🎉",
       description: "You're ready to start cooking amazing recipes",
       icon: "✨",
-      content: null
+      type: 'complete',
+      content: (
+        <div className="text-center space-y-6">
+          <div className="text-6xl mb-4">🎉</div>
+          <h2 className="text-2xl font-bold text-green-600">Your Profile is Ready!</h2>
+          <div className="bg-orange-50 rounded-xl p-6 text-left">
+            <h3 className="font-bold mb-3 text-orange-700">Your Preferences:</h3>
+            <ul className="space-y-2 text-sm">
+              {preferences.dietaryPreferences.length > 0 && (
+                <li>🥗 Diet: {preferences.dietaryPreferences.join(', ')}</li>
+              )}
+              {preferences.allergies.length > 0 && (
+                <li>⚠️ Allergies: {preferences.allergies.join(', ')}</li>
+              )}
+              {preferences.healthGoals.length > 0 && (
+                <li>🎯 Goals: {preferences.healthGoals.join(', ')}</li>
+              )}
+              {preferences.calorieTarget && (
+                <li>🔥 Daily Target: {preferences.calorieTarget} calories</li>
+              )}
+              <li>👨‍🍳 Skill: {preferences.skillLevel}</li>
+            </ul>
+          </div>
+        </div>
+      )
     }
   ];
 
@@ -434,6 +524,52 @@ const FlavorProfile = ({ value, onChange }) => {
             </button>
           ))}
         </div>
+      </div>
+    </div>
+  );
+};
+
+const CalorieTarget = ({ value, onChange }) => {
+  const presets = [
+    { value: 1500, label: 'Weight Loss', desc: '1500 cal/day', icon: '📉' },
+    { value: 2000, label: 'Maintenance', desc: '2000 cal/day', icon: '⚖️' },
+    { value: 2500, label: 'Muscle Gain', desc: '2500 cal/day', icon: '💪' },
+    { value: 3000, label: 'Athletic', desc: '3000 cal/day', icon: '🏃' }
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-4">
+        {presets.map(preset => (
+          <button
+            key={preset.value}
+            onClick={() => onChange(preset.value)}
+            className={`p-6 rounded-xl border-2 transition ${
+              value === preset.value
+                ? 'border-orange-500 bg-orange-50'
+                : 'border-gray-200 hover:border-orange-300'
+            }`}
+          >
+            <div className="text-4xl mb-2">{preset.icon}</div>
+            <div className="font-bold text-gray-900">{preset.label}</div>
+            <div className="text-sm text-gray-600">{preset.desc}</div>
+          </button>
+        ))}
+      </div>
+      
+      <div className="mt-6">
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          Or set custom target
+        </label>
+        <input
+          type="number"
+          value={value}
+          onChange={(e) => onChange(parseInt(e.target.value) || 2000)}
+          min="1000"
+          max="5000"
+          step="100"
+          className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+        />
       </div>
     </div>
   );
