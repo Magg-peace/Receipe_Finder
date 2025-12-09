@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { FaGoogle, FaEnvelope, FaLock, FaUser } from 'react-icons/fa';
@@ -18,8 +18,18 @@ const Signup = () => {
     allergies: [],
     healthGoals: [],
     cuisinePreferences: [],
-    skillLevel: 'beginner'
+    skillLevel: 'beginner',
+    flavorProfile: { spice: 'medium', salt: 'medium', sweet: 'medium' }
   });
+
+  // Load onboarding preferences if available
+  useEffect(() => {
+    const savedPreferences = localStorage.getItem('onboardingPreferences');
+    if (savedPreferences) {
+      const prefs = JSON.parse(savedPreferences);
+      setFormData(prev => ({ ...prev, ...prefs }));
+    }
+  }, []);
 
   const dietaryOptions = [
     'Vegetarian', 'Vegan', 'Pescatarian', 'Keto', 'Paleo', 

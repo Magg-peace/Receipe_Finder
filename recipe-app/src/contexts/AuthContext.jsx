@@ -1,14 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { 
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut,
-  onAuthStateChanged,
-  updateProfile
-} from 'firebase/auth';
-import { doc, setDoc, getDoc } from 'firebase/firestore';
-import { auth, googleProvider, db } from '../config/firebase';
+import { supabase } from '../config/supabase';
 import { toast } from 'react-toastify';
 
 const AuthContext = createContext();
@@ -27,56 +18,92 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setCurrentUser(user);
-      if (user) {
-        await loadUserProfile(user.uid);
+    // Check active session
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setCurrentUser(session?.user ?? null);
+      if (session?.user) {
+        loadUserProfile(session.user.id);
       } else {
-        setUserProfile(null);
+        setLoading(false);
       }
-      setLoading(false);
     });
 
-    return unsubscribe;
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setCurrentUser(session?.user ?? null);
+      if (session?.user) {
+        loadUserProfile(session.user.id);
+      } else {
+        setUserProfile(null);
+        setLoading(false);
+      }
+    });
+
+    return () => subscription.unsubscribe();
   }, []);
 
   const loadUserProfile = async (uid) => {
     try {
-      const docRef = doc(db, 'users', uid);
-      const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        setUserProfile(docSnap.data());
+      const { data, error } = await supabase
+        .from('users_profiles')
+        .select('*')
+        .eq('id', uid)
+        .single();
+
+      if (error && error.code !== 'PGRST116') throw error;
+      
+      if (data) {
+        setUserProfile(data);
       }
+      setLoading(false);
     } catch (error) {
       console.error('Error loading user profile:', error);
+      setLoading(false);
     }
   };
 
   const signup = async (email, password, displayName, profileData = {}) => {
     try {
-      const { user } = await createUserWithEmailAndPassword(auth, email, password);
-      await updateProfile(user, { displayName });
-      
+      const { data: authData, error: authError } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            display_name: displayName
+          }
+        }
+      });
+
+      if (authError) throw authError;
+
       const userDoc = {
-        uid: user.uid,
-        email: user.email,
-        displayName: displayName,
-        createdAt: new Date().toISOString(),
-        dietaryPreferences: profileData.dietaryPreferences || [],
+        id: authData.user.id,
+        email: authData.user.email,
+        display_name: displayName,
+        dietary_preferences: profileData.dietaryPreferences || [],
         allergies: profileData.allergies || [],
-        healthGoals: profileData.healthGoals || [],
-        cuisinePreferences: profileData.cuisinePreferences || [],
-        skillLevel: profileData.skillLevel || 'beginner',
+        health_goals: profileData.healthGoals || [],
+        cuisine_preferences: profileData.cuisinePreferences || [],
+        skill_level: profileData.skillLevel || 'beginner',
+        flavor_profile: { spice: 'medium', salt: 'medium', sweet: 'medium' },
         points: 0,
-        badges: [],
         level: 1,
+        badges: [],
+        streak: 0,
+        recipes_tried: 0,
+        total_favorites: 0,
         ...profileData
       };
-      
-      await setDoc(doc(db, 'users', user.uid), userDoc);
+
+      const { error: profileError } = await supabase
+        .from('users_profiles')
+        .insert([userDoc]);
+
+      if (profileError) throw profileError;
+
       setUserProfile(userDoc);
       toast.success('Account created successfully!');
-      return user;
+      return authData.user;
     } catch (error) {
       toast.error(error.message);
       throw error;
@@ -85,10 +112,16 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     try {
-      const { user } = await signInWithEmailAndPassword(auth, email, password);
-      await loadUserProfile(user.uid);
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password
+      });
+
+      if (error) throw error;
+
+      await loadUserProfile(data.user.id);
       toast.success('Welcome back!');
-      return user;
+      return data.user;
     } catch (error) {
       toast.error('Invalid email or password');
       throw error;
@@ -97,35 +130,17 @@ export const AuthProvider = ({ children }) => {
 
   const loginWithGoogle = async () => {
     try {
-      const { user } = await signInWithPopup(auth, googleProvider);
-      
-      const docRef = doc(db, 'users', user.uid);
-      const docSnap = await getDoc(docRef);
-      
-      if (!docSnap.exists()) {
-        const userDoc = {
-          uid: user.uid,
-          email: user.email,
-          displayName: user.displayName,
-          photoURL: user.photoURL,
-          createdAt: new Date().toISOString(),
-          dietaryPreferences: [],
-          allergies: [],
-          healthGoals: [],
-          cuisinePreferences: [],
-          skillLevel: 'beginner',
-          points: 0,
-          badges: [],
-          level: 1
-        };
-        await setDoc(docRef, userDoc);
-        setUserProfile(userDoc);
-      } else {
-        setUserProfile(docSnap.data());
-      }
-      
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/`
+        }
+      });
+
+      if (error) throw error;
+
       toast.success('Logged in with Google!');
-      return user;
+      return data;
     } catch (error) {
       toast.error(error.message);
       throw error;
@@ -134,7 +149,9 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async () => {
     try {
-      await signOut(auth);
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      
       setUserProfile(null);
       toast.info('Logged out successfully');
     } catch (error) {
@@ -145,10 +162,15 @@ export const AuthProvider = ({ children }) => {
 
   const updateUserProfile = async (data) => {
     if (!currentUser) return;
-    
+
     try {
-      const docRef = doc(db, 'users', currentUser.uid);
-      await setDoc(docRef, { ...userProfile, ...data }, { merge: true });
+      const { error } = await supabase
+        .from('users_profiles')
+        .update(data)
+        .eq('id', currentUser.id);
+
+      if (error) throw error;
+
       setUserProfile({ ...userProfile, ...data });
       toast.success('Profile updated!');
     } catch (error) {

@@ -4,6 +4,8 @@ import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import Header from './components/common/Header';
 import Footer from './components/common/Footer';
+import SplashScreen from './pages/SplashScreen';
+import Onboarding from './pages/Onboarding';
 import Home from './pages/Home';
 import RecipeDetail from './pages/RecipeDetail';
 import Favorites from './pages/Favorites';
@@ -28,23 +30,24 @@ function App() {
         <PantryProvider>
           <ShoppingListProvider>
             <div className="flex flex-col min-h-screen">
-              <Header />
-              <main className="flex-grow">
-                <Routes>
-                  <Route path="/login" element={<Login />} />
-                  <Route path="/signup" element={<Signup />} />
-                  <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
-                  <Route path="/recipe/:id" element={<ProtectedRoute><RecipeDetail /></ProtectedRoute>} />
-                  <Route path="/search" element={<ProtectedRoute><SearchResults /></ProtectedRoute>} />
-                  <Route path="/favorites" element={<ProtectedRoute><Favorites /></ProtectedRoute>} />
-                  <Route path="/pantry" element={<ProtectedRoute><Pantry /></ProtectedRoute>} />
-                  <Route path="/shopping-list" element={<ProtectedRoute><ShoppingList /></ProtectedRoute>} />
-                  <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
-                  <Route path="/meal-planner" element={<ProtectedRoute><MealPlanner /></ProtectedRoute>} />
-                  <Route path="/challenges" element={<ProtectedRoute><Challenges /></ProtectedRoute>} />
-                </Routes>
-              </main>
-              <Footer />
+              <Routes>
+                {/* Public routes */}
+                <Route path="/splash" element={<SplashScreen />} />
+                <Route path="/onboarding" element={<Onboarding />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/signup" element={<Signup />} />
+                
+                {/* Protected routes */}
+                <Route path="/" element={<><Header /><ProtectedRoute><Home /></ProtectedRoute><Footer /></>} />
+                <Route path="/recipe/:id" element={<><Header /><ProtectedRoute><RecipeDetail /></ProtectedRoute><Footer /></>} />
+                <Route path="/search" element={<><Header /><ProtectedRoute><SearchResults /></ProtectedRoute><Footer /></>} />
+                <Route path="/favorites" element={<><Header /><ProtectedRoute><Favorites /></ProtectedRoute><Footer /></>} />
+                <Route path="/pantry" element={<><Header /><ProtectedRoute><Pantry /></ProtectedRoute><Footer /></>} />
+                <Route path="/shopping-list" element={<><Header /><ProtectedRoute><ShoppingList /></ProtectedRoute><Footer /></>} />
+                <Route path="/profile" element={<><Header /><ProtectedRoute><Profile /></ProtectedRoute><Footer /></>} />
+                <Route path="/meal-planner" element={<><Header /><ProtectedRoute><MealPlanner /></ProtectedRoute><Footer /></>} />
+                <Route path="/challenges" element={<><Header /><ProtectedRoute><Challenges /></ProtectedRoute><Footer /></>} />
+              </Routes>
               <ToastContainer position="top-right" autoClose={3000} />
             </div>
           </ShoppingListProvider>
