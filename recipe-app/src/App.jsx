@@ -17,6 +17,7 @@ import Signup from './pages/Signup';
 import Profile from './pages/Profile';
 import MealPlanner from './pages/MealPlanner';
 import Challenges from './pages/Challenges';
+import UserRecipeSubmission from './pages/UserRecipeSubmission';
 import ProtectedRoute from './components/ProtectedRoute';
 import { AuthProvider } from './contexts/AuthContext';
 import { PantryProvider } from './contexts/PantryContext';
@@ -47,6 +48,7 @@ function App() {
                 <Route path="/profile" element={<><Header /><ProtectedRoute><Profile /></ProtectedRoute><Footer /></>} />
                 <Route path="/meal-planner" element={<><Header /><ProtectedRoute><MealPlanner /></ProtectedRoute><Footer /></>} />
                 <Route path="/challenges" element={<><Header /><ProtectedRoute><Challenges /></ProtectedRoute><Footer /></>} />
+                <Route path="/submit-recipe" element={<><Header /><ProtectedRoute><UserRecipeSubmission /></ProtectedRoute><Footer /></>} />
               </Routes>
               <ToastContainer position="top-right" autoClose={3000} />
             </div>
