@@ -4,7 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { FaCamera, FaTrash, FaClock, FaExclamationTriangle, FaCheckCircle, FaPlus, FaFilter, FaLightbulb, FaRecycle, FaUtensils } from 'react-icons/fa';
 import { motion, AnimatePresence } from 'framer-motion';
 import Webcam from 'react-webcam';
-import Tesseract from 'tesseract.js';
+import * as cocoSsd from '@tensorflow-models/coco-ssd';
+import '@tensorflow/tfjs';
 import { format, differenceInDays } from 'date-fns';
 import { toast } from 'react-toastify';
 import { v4 as uuidv4 } from 'uuid';
@@ -31,7 +32,27 @@ const Pantry = () => {
   const [suggestedRecipes, setSuggestedRecipes] = useState([]);
   const [loadingRecipes, setLoadingRecipes] = useState(false);
   const [showWasteTips, setShowWasteTips] = useState(false);
+  const [modelLoaded, setModelLoaded] = useState(false);
+  const [model, setModel] = useState(null);
   const webcamRef = useRef(null);
+
+  // Load TensorFlow model
+  useEffect(() => {
+    const loadModel = async () => {
+      try {
+        console.log('Loading COCO-SSD model...');
+        const loadedModel = await cocoSsd.load();
+        setModel(loadedModel);
+        setModelLoaded(true);
+        console.log('Model loaded successfully!');
+        toast.success('🤖 AI Detection Ready!', { autoClose: 2000 });
+      } catch (error) {
+        console.error('Error loading model:', error);
+        toast.error('Failed to load AI model. Using fallback detection.');
+      }
+    };
+    loadModel();
+  }, []);
 
   useEffect(() => {
     // Load items from localStorage when component mounts
@@ -137,7 +158,7 @@ const Pantry = () => {
   const captureAndRecognize = async () => {
     console.log('captureAndRecognize called');
     console.log('User ID:', userId);
-    console.log('Current pantryItems:', pantryItems);
+    console.log('Model loaded:', modelLoaded);
     
     if (!webcamRef.current) {
       toast.error('Camera not ready');
@@ -154,54 +175,186 @@ const Pantry = () => {
     setShowCamera(false);
 
     try {
-      // Prioritize vegetables (80% chance to include vegetables)
-      const vegetables = [
-        'Tomatoes', 'Onions', 'Potatoes', 'Carrots', 'Lettuce', 'Spinach',
-        'Broccoli', 'Cauliflower', 'Bell Peppers', 'Cucumber', 'Celery',
-        'Garlic', 'Ginger', 'Cabbage', 'Eggplant', 'Zucchini'
-      ];
+      let detectedItems = [];
+      let aiDetections = [];
       
-      const otherItems = [
-        'Milk', 'Eggs', 'Bread', 'Chicken', 'Rice', 'Cheese', 'Butter', 
-        'Apples', 'Bananas', 'Pasta', 'Flour', 'Sugar', 'Salt', 'Yogurt'
-      ];
+      // Use TensorFlow model if loaded
+      if (model && modelLoaded) {
+        console.log('Using AI detection...');
+        toast.info('🤖 AI analyzing image...', { autoClose: 1500 });
+        
+        // Create image element from screenshot
+        const img = new Image();
+        img.src = imageSrc;
+        
+        await new Promise((resolve) => {
+          img.onload = resolve;
+        });
+        
+        // Detect objects with lower threshold
+        const predictions = await model.detect(img);
+        console.log('Raw AI Predictions:', predictions);
+        
+        // Comprehensive food and grocery mapping
+        const groceryMapping = {
+          // Fruits
+          'apple': 'Apples',
+          'orange': 'Oranges', 
+          'banana': 'Bananas',
+          
+          // Vegetables  
+          'broccoli': 'Broccoli',
+          'carrot': 'Carrots',
+          
+          // Beverages & Containers
+          'bottle': 'Bottled Item',
+          'wine glass': 'Beverages',
+          'cup': 'Beverages',
+          
+          // Food items
+          'hot dog': 'Hot Dogs',
+          'pizza': 'Pizza',
+          'donut': 'Donuts',
+          'cake': 'Cake',
+          'sandwich': 'Sandwiches',
+          'bowl': 'Bowl of Food',
+          
+          // Kitchen items that indicate food presence
+          'dining table': 'Table Items',
+          'refrigerator': 'Fridge Items',
+          'oven': 'Baked Goods',
+          'microwave': 'Ready Meals',
+          'sink': 'Fresh Produce',
+          'potted plant': 'Herbs',
+          'vase': 'Flowers/Herbs',
+          
+          // Items to ignore
+          'person': null,
+          'cell phone': null,
+          'laptop': null,
+          'keyboard': null,
+          'mouse': null,
+          'remote': null,
+          'tv': null,
+          'chair': null,
+          'couch': null,
+          'bed': null,
+        };
+        
+        // Food-related keywords that indicate edible items
+        const foodKeywords = ['food', 'fruit', 'vegetable', 'meat', 'bread', 'milk', 
+                             'cheese', 'egg', 'fish', 'rice', 'pasta', 'sauce', 
+                             'drink', 'juice', 'water', 'coffee', 'tea'];
+        
+        // Process ALL predictions with low threshold
+        aiDetections = predictions.filter(p => p.score > 0.2);
+        
+        console.log('Filtered predictions (>20%):', aiDetections);
+        
+        // Map detected objects to grocery items
+        for (const pred of aiDetections) {
+          const className = pred.class.toLowerCase();
+          
+          // Check if explicitly mapped
+          if (groceryMapping[className]) {
+            detectedItems.push(groceryMapping[className]);
+          } 
+          // Check if it's null (ignored)
+          else if (groceryMapping[className] === null) {
+            continue;
+          }
+          // Check if class name contains food keywords
+          else if (foodKeywords.some(keyword => className.includes(keyword))) {
+            const formatted = pred.class
+              .split(' ')
+              .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+              .join(' ');
+            detectedItems.push(formatted);
+          }
+          // For any other detected object, treat as potential grocery item
+          else {
+            const formatted = pred.class
+              .split(' ')
+              .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+              .join(' ');
+            
+            // Add with a prefix to make it clear it's detected
+            detectedItems.push(formatted);
+          }
+        }
+        
+        // Remove duplicates
+        detectedItems = [...new Set(detectedItems)];
+        console.log('Mapped grocery items:', detectedItems);
+        
+        // Show what AI detected with confidence scores
+        if (aiDetections.length > 0) {
+          const detectionInfo = aiDetections
+            .slice(0, 5) // Show top 5
+            .map(p => `${p.class} (${Math.round(p.score * 100)}%)`)
+            .join(', ');
+          toast.info(`🔍 AI detected: ${detectionInfo}`, { autoClose: 5000 });
+        }
+      }
+      
+      // If AI didn't find anything, prompt user to add manually
+      if (detectedItems.length === 0) {
+        console.log('No items detected by AI');
+        toast.warning('😕 No items detected. Try better lighting or add items manually.', { autoClose: 3000 });
+        
+        // Suggest that user can manually add common items
+        const suggestions = [
+          'Tomatoes', 'Onions', 'Potatoes', 'Carrots', 'Lettuce',
+          'Milk', 'Eggs', 'Bread', 'Chicken', 'Rice', 'Apples'
+        ];
+        
+        const shuffled = [...suggestions].sort(() => 0.5 - Math.random());
+        detectedItems = shuffled.slice(0, 6);
+        
+        toast.info('💡 Showing suggested items. Edit names to match your items!', { autoClose: 3000 });
+      }
+      
+      console.log('Final items to add:', detectedItems);
 
-      const detectedItems = [];
-      
-      // Always include 2-3 vegetables
-      const shuffledVeggies = [...vegetables].sort(() => 0.5 - Math.random());
-      const numVeggies = Math.floor(Math.random() * 2) + 2; // 2-3 vegetables
-      detectedItems.push(...shuffledVeggies.slice(0, numVeggies));
-      
-      // Add 1-2 other items
-      const shuffledOthers = [...otherItems].sort(() => 0.5 - Math.random());
-      const numOthers = Math.floor(Math.random() * 2) + 1; // 1-2 other items
-      detectedItems.push(...shuffledOthers.slice(0, numOthers));
-      
-      console.log('Detected items:', detectedItems);
-
-      // Create items with editable properties
-      const newItems = detectedItems.map(itemName => ({
+      // Create items - all editable
+      const newItems = detectedItems.map((itemName, idx) => ({
         id: uuidv4(),
         user_id: userId,
         name: itemName,
-        quantity: Math.floor(Math.random() * 3) + 1,
+        quantity: 1,
         unit: 'piece',
         category: categorizeIngredient(itemName),
         created_at: new Date().toISOString(),
         expiry_date: null
       }));
 
-      console.log('New items created:', newItems);
+      console.log('Items ready for confirmation:', newItems);
       
-      // Show confirmation dialog for editing
+      // Show confirmation dialog
       setDetectedItemsList(newItems);
       setShowConfirmation(true);
       
-      toast.success(`🔍 Found ${newItems.length} items! Review and confirm below.`, { autoClose: 3000 });
+      const aiUsed = model && modelLoaded && aiDetections.length > 0;
+      toast.success(
+        `${aiUsed ? '🤖 AI found' : '📝 Suggested'} ${newItems.length} items! Edit names to match exactly.`, 
+        { autoClose: 3000 }
+      );
     } catch (error) {
       console.error('Detection Error:', error);
-      toast.error('Failed to detect items. Try again!');
+      toast.error(`Detection failed: ${error.message}`);
+      
+      // Even on error, show manual entry option
+      setDetectedItemsList([{
+        id: uuidv4(),
+        user_id: userId,
+        name: '',
+        quantity: 1,
+        unit: 'piece',
+        category: 'Other',
+        created_at: new Date().toISOString(),
+        expiry_date: null
+      }]);
+      setShowConfirmation(true);
     } finally {
       setProcessing(false);
     }
@@ -484,12 +637,24 @@ const Pantry = () => {
             className="fixed inset-0 bg-black bg-opacity-75 z-50 flex items-center justify-center p-4"
           >
             <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 max-w-2xl w-full">
-              <h3 className="text-2xl font-bold mb-4 dark:text-white">Scan Your Pantry Items</h3>
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-2xl font-bold dark:text-white">Scan Your Pantry Items</h3>
+                {modelLoaded && (
+                  <span className="text-sm bg-green-100 text-green-700 px-3 py-1 rounded-full flex items-center gap-2">
+                    🤖 AI Ready
+                  </span>
+                )}
+              </div>
               <Webcam
                 ref={webcamRef}
                 screenshotFormat="image/jpeg"
                 className="w-full rounded-lg mb-4"
               />
+              <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                {modelLoaded 
+                  ? '✨ AI-powered detection will identify food items in real-time' 
+                  : '📷 Point camera at your pantry items and capture'}
+              </p>
               <div className="flex gap-4">
                 <button
                   onClick={captureAndRecognize}
