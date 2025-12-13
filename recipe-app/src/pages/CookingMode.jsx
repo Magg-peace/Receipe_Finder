@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { FaPlay, FaPause, FaStepForward, FaStepBackward, FaTimes, FaMicrophone, FaCheck, FaClock } from 'react-icons/fa';
+import { FaPlay, FaPause, FaStepForward, FaStepBackward, FaTimes, FaMicrophone, FaCheck, FaClock, FaTrophy } from 'react-icons/fa';
 import { motion, AnimatePresence } from 'framer-motion';
 import SpeechRecognition, { useSpeechRecognition } from 'react-speech-recognition';
+import { toast } from 'react-toastify';
+import { trackRecipeCompletion } from '../utils/challengeTracking';
 
 const CookingMode = () => {
   const location = useLocation();
@@ -17,6 +19,7 @@ const CookingMode = () => {
   const [timerDuration, setTimerDuration] = useState(0);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [checkedIngredients, setCheckedIngredients] = useState([]);
+  const [recipeCompleted, setRecipeCompleted] = useState(false);
 
   const {
     transcript,
@@ -185,6 +188,19 @@ const CookingMode = () => {
   };
 
   const handleExit = () => {
+    // Check if recipe is completed (all steps done)
+    if (completedSteps.length === steps.length && !recipeCompleted) {
+      setRecipeCompleted(true);
+      const result = trackRecipeCompletion(recipe);
+      if (result.success) {
+        toast.success(`🎉 Recipe completed! +${result.pointsEarned} points earned!`, { autoClose: 4000 });
+        toast.info(`⭐ Level ${result.newLevel} | ${result.newPoints} total points`, { autoClose: 4000 });
+        if (result.streak > 1) {
+          toast.success(`🔥 ${result.streak} day streak!`, { autoClose: 3000 });
+        }
+      }
+    }
+    
     window.speechSynthesis.cancel();
     SpeechRecognition.stopListening();
     navigate(-1);

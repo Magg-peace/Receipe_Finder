@@ -42,15 +42,29 @@ export const AuthProvider = ({ children }) => {
     toast.success('Welcome back!');
   };
 
-  const signup = (email, password, displayName) => {
+  const signup = (email, password, displayName, additionalData = {}) => {
     // This is a mock signup.
     const user = { 
       email, 
       displayName: displayName || email.split('@')[0],
-      id: `user_${new Date().getTime()}` 
+      id: `user_${new Date().getTime()}`,
+      ...additionalData
     };
+    
+    // Save user
     localStorage.setItem('currentUser', JSON.stringify(user));
     setCurrentUser(user);
+    
+    // Save to userProfile for theme purposes
+    const userProfile = {
+      displayName: user.displayName,
+      email: user.email,
+      ageGroup: additionalData.ageGroup || 'adult',
+      age: additionalData.age,
+      ...additionalData
+    };
+    localStorage.setItem('userProfile', JSON.stringify(userProfile));
+    
     toast.success('Account created successfully!');
   };
 

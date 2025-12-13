@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
@@ -22,7 +22,44 @@ import { AuthProvider } from './contexts/AuthContext';
 import { PantryProvider } from './contexts/PantryContext';
 import { FavoritesProvider } from './contexts/FavoritesContext';
 import { ShoppingListProvider } from './contexts/ShoppingListContext';
-import { ThemeProvider } from './contexts/ThemeContext';
+import { ThemeProvider, useTheme } from './contexts/ThemeContext';
+
+function AppContent() {
+  const { ageGroup } = useTheme();
+  
+  useEffect(() => {
+    document.body.setAttribute('data-age-theme', ageGroup);
+  }, [ageGroup]);
+
+  return (
+    <>
+      <Routes>
+        {/* Standalone routes */}
+        <Route path="/splash" element={<SplashScreen />} />
+        <Route path="/onboarding" element={<Onboarding />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Signup />} />
+        
+        {/* Routes with Layout */}
+        <Route element={<Layout />}>
+          <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
+          <Route path="/recipe/:id" element={<ProtectedRoute><RecipeDetail /></ProtectedRoute>} />
+          <Route path="/search" element={<ProtectedRoute><SearchResults /></ProtectedRoute>} />
+          <Route path="/favorites" element={<ProtectedRoute><Favorites /></ProtectedRoute>} />
+          <Route path="/pantry" element={<ProtectedRoute><Pantry /></ProtectedRoute>} />
+          <Route path="/shopping-list" element={<ProtectedRoute><ShoppingList /></ProtectedRoute>} />
+          <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+          <Route path="/meal-planner" element={<ProtectedRoute><MealPlanner /></ProtectedRoute>} />
+          <Route path="/challenges" element={<ProtectedRoute><Challenges /></ProtectedRoute>} />
+        </Route>
+
+        {/* Cooking Mode - Full Screen without Layout */}
+        <Route path="/cooking-mode" element={<ProtectedRoute><CookingMode /></ProtectedRoute>} />
+      </Routes>
+      <ToastContainer position="top-right" autoClose={3000} />
+    </>
+  );
+}
 
 function App() {
   return (
@@ -31,30 +68,7 @@ function App() {
         <FavoritesProvider>
           <PantryProvider>
             <ShoppingListProvider>
-              <Routes>
-                {/* Standalone routes */}
-                <Route path="/splash" element={<SplashScreen />} />
-                <Route path="/onboarding" element={<Onboarding />} />
-                <Route path="/login" element={<Login />} />
-                <Route path="/signup" element={<Signup />} />
-                
-                {/* Routes with Layout */}
-                <Route element={<Layout />}>
-                  <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
-                  <Route path="/recipe/:id" element={<ProtectedRoute><RecipeDetail /></ProtectedRoute>} />
-                  <Route path="/search" element={<ProtectedRoute><SearchResults /></ProtectedRoute>} />
-                  <Route path="/favorites" element={<ProtectedRoute><Favorites /></ProtectedRoute>} />
-                  <Route path="/pantry" element={<ProtectedRoute><Pantry /></ProtectedRoute>} />
-                  <Route path="/shopping-list" element={<ProtectedRoute><ShoppingList /></ProtectedRoute>} />
-                  <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
-                  <Route path="/meal-planner" element={<ProtectedRoute><MealPlanner /></ProtectedRoute>} />
-                  <Route path="/challenges" element={<ProtectedRoute><Challenges /></ProtectedRoute>} />
-                </Route>
-
-                {/* Cooking Mode - Full Screen without Layout */}
-                <Route path="/cooking-mode" element={<ProtectedRoute><CookingMode /></ProtectedRoute>} />
-              </Routes>
-              <ToastContainer position="top-right" autoClose={3000} />
+              <AppContent />
             </ShoppingListProvider>
           </PantryProvider>
         </FavoritesProvider>

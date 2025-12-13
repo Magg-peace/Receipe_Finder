@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { FaGoogle, FaEnvelope, FaLock, FaUser } from 'react-icons/fa';
+import { FaGoogle, FaEnvelope, FaLock, FaUser, FaBirthdayCake } from 'react-icons/fa';
 
 const Signup = () => {
   const navigate = useNavigate();
@@ -14,6 +14,8 @@ const Signup = () => {
     email: '',
     password: '',
     confirmPassword: '',
+    age: '',
+    ageGroup: 'adult',
     dietaryPreferences: [],
     allergies: [],
     healthGoals: [],
@@ -48,7 +50,21 @@ const Signup = () => {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    
+    // Auto-detect age group based on age
+    if (name === 'age') {
+      const ageNum = parseInt(value);
+      let group = 'adult';
+      if (ageNum > 0 && ageNum <= 12) group = 'kids';
+      else if (ageNum > 12 && ageNum <= 19) group = 'teens';
+      else if (ageNum > 19 && ageNum <= 35) group = 'women'; // or can customize
+      else if (ageNum > 35 && ageNum <= 60) group = 'adult';
+      else if (ageNum > 60) group = 'senior';
+      
+      setFormData(prev => ({ ...prev, [name]: value, ageGroup: group }));
+    } else {
+      setFormData(prev => ({ ...prev, [name]: value }));
+    }
   };
 
   const toggleArrayItem = (field, item) => {
@@ -80,6 +96,8 @@ const Signup = () => {
     setLoading(true);
     try {
       await signup(formData.email, formData.password, formData.displayName, {
+        age: formData.age,
+        ageGroup: formData.ageGroup,
         dietaryPreferences: formData.dietaryPreferences,
         allergies: formData.allergies,
         healthGoals: formData.healthGoals,
@@ -106,22 +124,42 @@ const Signup = () => {
     }
   };
 
+  const getAgeThemeColors = () => {
+    const themes = {
+      kids: { bg: 'from-pink-100 to-yellow-100', btn: 'from-pink-400 to-yellow-400', emoji: '🧒' },
+      teens: { bg: 'from-purple-100 to-blue-100', btn: 'from-purple-400 to-blue-400', emoji: '👦' },
+      women: { bg: 'from-pink-100 to-rose-100', btn: 'from-pink-400 to-rose-400', emoji: '👩' },
+      adult: { bg: 'from-teal-100 to-green-100', btn: 'from-teal-400 to-green-400', emoji: '👨' },
+      senior: { bg: 'from-blue-100 to-cyan-100', btn: 'from-blue-400 to-cyan-400', emoji: '👴' }
+    };
+    return themes[formData.ageGroup] || themes.adult;
+  };
+
+  const themeColors = getAgeThemeColors();
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 to-red-50 flex items-center justify-center py-12 px-4">
-      <div className="max-w-2xl w-full bg-white rounded-2xl shadow-xl p-8">
+    <div className={`min-h-screen bg-gradient-to-br ${themeColors.bg} flex items-center justify-center py-12 px-4 transition-all duration-500`}>
+      <div className="max-w-2xl w-full bg-white/90 backdrop-blur-sm rounded-2xl shadow-2xl p-8 border-2 border-purple-200">
         <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-gray-900 mb-2">Create Account</h1>
-          <p className="text-gray-600">Join the Recipe Finder community</p>
+          <h1 className="text-4xl font-bold bg-gradient-to-r from-pink-500 to-purple-500 bg-clip-text text-transparent mb-2">Create Account</h1>
+          <p className="text-purple-700">Join the Recipe Finder community</p>
+          {formData.age && (
+            <div className="mt-4 inline-block bg-gradient-to-r from-pink-200 to-purple-200 px-6 py-2 rounded-full">
+              <p className="text-sm font-semibold text-purple-900">
+                {themeColors.emoji} Your Theme: <span className="capitalize">{formData.ageGroup}</span>
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Progress Steps */}
         <div className="flex justify-center mb-8">
           <div className="flex items-center">
-            <div className={`w-10 h-10 rounded-full flex items-center justify-center ${step >= 1 ? 'bg-orange-500 text-white' : 'bg-gray-200'}`}>
+            <div className={`w-10 h-10 rounded-full flex items-center justify-center shadow-md transition-all ${step >= 1 ? `bg-gradient-to-r ${themeColors.btn} text-white` : 'bg-gray-200'}`}>
               1
             </div>
-            <div className={`w-24 h-1 ${step >= 2 ? 'bg-orange-500' : 'bg-gray-200'}`}></div>
-            <div className={`w-10 h-10 rounded-full flex items-center justify-center ${step >= 2 ? 'bg-orange-500 text-white' : 'bg-gray-200'}`}>
+            <div className={`w-24 h-1 transition-all ${step >= 2 ? `bg-gradient-to-r ${themeColors.btn}` : 'bg-gray-200'}`}></div>
+            <div className={`w-10 h-10 rounded-full flex items-center justify-center shadow-md transition-all ${step >= 2 ? `bg-gradient-to-r ${themeColors.btn} text-white` : 'bg-gray-200'}`}>
               2
             </div>
           </div>
@@ -139,7 +177,7 @@ const Signup = () => {
                     name="displayName"
                     value={formData.displayName}
                     onChange={handleChange}
-                    className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    className="w-full pl-10 pr-4 py-3 border-2 border-purple-200 rounded-lg focus:ring-2 focus:ring-purple-400 focus:border-transparent"
                     placeholder="John Doe"
                     required
                   />
@@ -155,7 +193,7 @@ const Signup = () => {
                     name="email"
                     value={formData.email}
                     onChange={handleChange}
-                    className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    className="w-full pl-10 pr-4 py-3 border-2 border-purple-200 rounded-lg focus:ring-2 focus:ring-purple-400 focus:border-transparent"
                     placeholder="you@example.com"
                     required
                   />
@@ -171,7 +209,7 @@ const Signup = () => {
                     name="password"
                     value={formData.password}
                     onChange={handleChange}
-                    className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    className="w-full pl-10 pr-4 py-3 border-2 border-purple-200 rounded-lg focus:ring-2 focus:ring-purple-400 focus:border-transparent"
                     placeholder="••••••••"
                     minLength={6}
                     required
@@ -188,18 +226,50 @@ const Signup = () => {
                     name="confirmPassword"
                     value={formData.confirmPassword}
                     onChange={handleChange}
-                    className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    className="w-full pl-10 pr-4 py-3 border-2 border-purple-200 rounded-lg focus:ring-2 focus:ring-purple-400 focus:border-transparent"
                     placeholder="••••••••"
                     required
                   />
                 </div>
               </div>
 
+              <div>
+                <label className="block text-sm font-medium text-purple-700 mb-2">🎂 Age (This customizes your theme!)</label>
+                <div className="relative">
+                  <FaBirthdayCake className="absolute left-3 top-3.5 text-purple-400" />
+                  <input
+                    type="number"
+                    name="age"
+                    value={formData.age}
+                    onChange={handleChange}
+                    className="w-full pl-10 pr-4 py-3 border-2 border-purple-200 rounded-lg focus:ring-2 focus:ring-purple-400 focus:border-transparent"
+                    placeholder="Your age"
+                    min="1"
+                    max="120"
+                    required
+                  />
+                </div>
+                {formData.age && (
+                  <div className={`mt-3 p-3 bg-gradient-to-r ${themeColors.bg} rounded-lg border-2 border-purple-200`}>
+                    <p className="text-sm font-semibold text-purple-900 flex items-center gap-2">
+                      {themeColors.emoji} <span>Your personalized theme: <span className="capitalize">{formData.ageGroup}</span></span>
+                    </p>
+                    <p className="text-xs text-purple-700 mt-1">
+                      {formData.ageGroup === 'kids' && '🎨 Bright & Playful colors'}
+                      {formData.ageGroup === 'teens' && '💜 Cool Purple & Blue vibes'}
+                      {formData.ageGroup === 'women' && '🌸 Soft Pink & Rose tones'}
+                      {formData.ageGroup === 'adult' && '🌿 Fresh Teal & Green shades'}
+                      {formData.ageGroup === 'senior' && '☁️ Calm Blue & Cyan palette'}
+                    </p>
+                  </div>
+                )}
+              </div>
+
               <button
                 type="submit"
-                className="w-full bg-orange-500 text-white py-3 rounded-lg font-semibold hover:bg-orange-600 transition"
+                className={`w-full bg-gradient-to-r ${themeColors.btn} text-white py-3 rounded-lg font-semibold hover:shadow-lg transition-all transform hover:scale-105`}
               >
-                Continue to Preferences
+                Continue to Preferences →
               </button>
 
               <div className="relative my-6">

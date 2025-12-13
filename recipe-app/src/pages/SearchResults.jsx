@@ -8,9 +8,49 @@ import SearchBar from '../components/common/SearchBar';
 const SearchResults = () => {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
-  const query = params.get('q') || '';
-  const cuisine = params.get('cuisine') || '';
-  const diet = params.get('diet') || '';
+  const rawQuery = params.get('q') || '';
+  
+  // Parse natural language queries
+  const parseQuery = (query) => {
+    const lower = query.toLowerCase();
+    let parsedQuery = query;
+    let detectedDiet = '';
+    let detectedCuisine = '';
+    
+    // Remove command words
+    parsedQuery = parsedQuery.replace(/^(get|find|show me|search for|i want|give me)\s+/i, '');
+    parsedQuery = parsedQuery.replace(/\s+(foods?|recipes?|dishes?|meals?)\.?$/i, '');
+    
+    // Detect diet preferences
+    if (lower.includes('vegetarian') || lower.includes('veg ')) {
+      detectedDiet = 'Vegetarian';
+      parsedQuery = parsedQuery.replace(/vegetarian|veg /gi, '').trim();
+    }
+    if (lower.includes('vegan')) {
+      detectedDiet = 'Vegan';
+      parsedQuery = parsedQuery.replace(/vegan/gi, '').trim();
+    }
+    if (lower.includes('gluten free') || lower.includes('gluten-free')) {
+      detectedDiet = 'Gluten-Free';
+      parsedQuery = parsedQuery.replace(/gluten[- ]free/gi, '').trim();
+    }
+    
+    // Detect cuisines
+    const cuisines = ['Italian', 'Mexican', 'Chinese', 'Indian', 'Thai', 'Japanese', 'French', 'Greek', 'American'];
+    for (const cuisine of cuisines) {
+      if (lower.includes(cuisine.toLowerCase())) {
+        detectedCuisine = cuisine;
+        parsedQuery = parsedQuery.replace(new RegExp(cuisine, 'gi'), '').trim();
+      }
+    }
+    
+    return { parsedQuery, detectedDiet, detectedCuisine };
+  };
+  
+  const { parsedQuery, detectedDiet, detectedCuisine } = parseQuery(rawQuery);
+  const query = parsedQuery;
+  const cuisine = params.get('cuisine') || detectedCuisine || '';
+  const diet = params.get('diet') || detectedDiet || '';
   const mealType = params.get('mealType') || '';
   const difficulty = params.get('difficulty') || '';
   const maxTime = params.get('maxTime') || '';
@@ -22,19 +62,29 @@ const SearchResults = () => {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (!query) return;
-
     const search = async () => {
       setLoading(true);
       setError(null);
       try {
         let searchResults = [];
         
+        // If we detected a diet but no specific query, get random recipes and filter by diet
+        if (diet && !query && !cuisine) {
+          const randomPromises = Array(20).fill().map(() => api.mealDB.getRandomRecipe());
+          const randomResults = await Promise.all(randomPromises);
+          searchResults = randomResults.filter(r => r).map(r => transformMealDBRecipe(r));
+        }
+        // If no query, show popular/random recipes
+        else if (!query && !cuisine) {
+          const randomPromises = Array(12).fill().map(() => api.mealDB.getRandomRecipe());
+          const randomResults = await Promise.all(randomPromises);
+          searchResults = randomResults.filter(r => r).map(r => transformMealDBRecipe(r));
+        }
         // Search TheMealDB
-        if (cuisine) {
+        else if (cuisine) {
           const cuisineResults = await api.mealDB.filterByArea(cuisine);
           searchResults = cuisineResults.map(r => transformMealDBRecipe(r));
-        } else {
+        } else if (query) {
           const mealDBResults = await api.mealDB.searchByName(query);
           searchResults = mealDBResults.map(r => transformMealDBRecipe(r));
         }
@@ -69,11 +119,20 @@ const SearchResults = () => {
         if (diet) {
           filtered = filtered.filter(r => {
             const recipeName = r.name.toLowerCase();
+            const category = (r.category || '').toLowerCase();
             const tags = (r.tags || '').toLowerCase();
+            const ingredients = (r.ingredients || []).map(ing => ing.toLowerCase()).join(' ');
+            const allText = `${recipeName} ${category} ${tags} ${ingredients}`;
             
-            if (diet === 'Vegetarian') return !recipeName.includes('chicken') && !recipeName.includes('beef') && !recipeName.includes('pork');
-            if (diet === 'Vegan') return !recipeName.includes('chicken') && !recipeName.includes('beef') && !recipeName.includes('egg') && !recipeName.includes('cheese');
-            if (diet === 'Gluten-Free') return !recipeName.includes('pasta') && !recipeName.includes('bread');
+            if (diet === 'Vegetarian') {
+              // Exclude meat/poultry/seafood
+              return !allText.match(/\b(chicken|beef|pork|lamb|turkey|duck|fish|salmon|tuna|shrimp|prawn|bacon|ham|sausage|meat)\b/);
+            }
+            if (diet === 'Vegan') {
+              // Exclude all animal products
+              return !allText.match(/\b(chicken|beef|pork|lamb|turkey|fish|egg|milk|cheese|butter|cream|yogurt|honey|meat|dairy)\b/);
+            }
+            if (diet === 'Gluten-Free') return !recipeName.includes('pasta') && !recipeName.includes('bread') && !recipeName.includes('flour');
             return true;
           });
         }
@@ -165,7 +224,7 @@ const SearchResults = () => {
             </div>
           ) : (
             <div className="text-center mt-12">
-              <p className="text-gray-500 text-lg">No recipes found for "{query}"</p>
+              <p className="text-gray-500 text-lg">No recipes found{query ? ` for "${query}"` : ''}</p>
               <p className="text-gray-400 mt-2">Try adjusting your filters or searching for something else</p>
             </div>
           )}

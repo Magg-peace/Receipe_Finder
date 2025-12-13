@@ -17,14 +17,14 @@ const Header = () => {
 
   if (!currentUser) {
     return (
-      <header className="bg-white shadow-md sticky top-0 z-50">
+      <header className="bg-gradient-to-r from-pink-100 via-purple-100 to-blue-100 backdrop-blur-sm shadow-lg sticky top-0 z-50 border-b-2 border-purple-200">
         <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-          <Link to="/login" className="text-2xl font-bold text-orange-500">
+          <Link to="/login" className="text-2xl font-bold bg-gradient-to-r from-pink-500 to-purple-500 bg-clip-text text-transparent">
             🍳 RecipeFinder
           </Link>
           <div className="flex gap-4">
-            <Link to="/login" className="px-4 py-2 text-gray-700 hover:text-orange-500">Login</Link>
-            <Link to="/signup" className="px-4 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600">Sign Up</Link>
+            <Link to="/login" className="px-4 py-2 text-purple-700 hover:text-pink-600 font-medium">Login</Link>
+            <Link to="/signup" className="px-4 py-2 bg-gradient-to-r from-pink-400 to-purple-400 text-white rounded-lg hover:from-pink-500 hover:to-purple-500 shadow-md">Sign Up</Link>
           </div>
         </div>
       </header>
@@ -32,31 +32,31 @@ const Header = () => {
   }
 
   return (
-    <header className="bg-white shadow-md sticky top-0 z-50">
+    <header className="bg-gradient-to-r from-pink-100 via-purple-100 to-blue-100 backdrop-blur-sm shadow-lg sticky top-0 z-50 border-b-2 border-purple-200">
       <div className="container mx-auto px-4 py-4">
         <div className="flex justify-between items-center">
-          <Link to="/" className="text-2xl font-bold text-orange-500 flex items-center gap-2">
+          <Link to="/" className="text-2xl font-bold bg-gradient-to-r from-pink-500 to-purple-500 bg-clip-text text-transparent flex items-center gap-2">
             🍳 RecipeFinder
           </Link>
 
           {/* Desktop Navigation */}
           <nav className="hidden md:flex items-center space-x-6">
-            <NavLink to="/" className={({ isActive }) => `text-gray-600 hover:text-orange-500 transition ${isActive ? 'font-semibold text-orange-500' : ''}`}>
+            <NavLink to="/" className={({ isActive }) => `text-purple-700 hover:text-pink-600 transition font-medium ${isActive ? 'font-bold text-pink-600' : ''}`}>
               Home
             </NavLink>
-            <NavLink to="/favorites" className={({ isActive }) => `text-gray-600 hover:text-orange-500 transition ${isActive ? 'font-semibold text-orange-500' : ''}`}>
+            <NavLink to="/favorites" className={({ isActive }) => `text-purple-700 hover:text-pink-600 transition font-medium ${isActive ? 'font-bold text-pink-600' : ''}`}>
               Favorites
             </NavLink>
-            <NavLink to="/meal-planner" className={({ isActive }) => `flex items-center gap-1 text-gray-600 hover:text-orange-500 transition ${isActive ? 'font-semibold text-orange-500' : ''}`}>
+            <NavLink to="/meal-planner" className={({ isActive }) => `flex items-center gap-1 text-purple-700 hover:text-pink-600 transition font-medium ${isActive ? 'font-bold text-pink-600' : ''}`}>
               <FaCalendar /> Meal Planner
             </NavLink>
-            <NavLink to="/pantry" className={({ isActive }) => `text-gray-600 hover:text-orange-500 transition ${isActive ? 'font-semibold text-orange-500' : ''}`}>
+            <NavLink to="/pantry" className={({ isActive }) => `text-purple-700 hover:text-pink-600 transition font-medium ${isActive ? 'font-bold text-pink-600' : ''}`}>
               Pantry
             </NavLink>
-            <NavLink to="/shopping-list" className={({ isActive }) => `text-gray-600 hover:text-orange-500 transition ${isActive ? 'font-semibold text-orange-500' : ''}`}>
+            <NavLink to="/shopping-list" className={({ isActive }) => `text-purple-700 hover:text-pink-600 transition font-medium ${isActive ? 'font-bold text-pink-600' : ''}`}>
               Shopping List
             </NavLink>
-            <NavLink to="/challenges" className={({ isActive }) => `flex items-center gap-1 text-gray-600 hover:text-orange-500 transition ${isActive ? 'font-semibold text-orange-500' : ''}`}>
+            <NavLink to="/challenges" className={({ isActive }) => `flex items-center gap-1 text-purple-700 hover:text-pink-600 transition font-medium ${isActive ? 'font-bold text-pink-600' : ''}`}>
               <FaTrophy /> Challenges
             </NavLink>
           </nav>
@@ -65,19 +65,19 @@ const Header = () => {
           <div className="hidden md:flex items-center gap-4">
             <button
               onClick={toggleTheme}
-              className="text-gray-600 dark:text-gray-300 hover:text-orange-500 dark:hover:text-orange-400 transition"
+              className="text-purple-600 dark:text-purple-300 hover:text-pink-600 dark:hover:text-pink-400 transition p-2 rounded-lg hover:bg-purple-200/50"
             >
               {theme === 'light' ? <FaMoon size={20} /> : <FaSun size={20} />}
             </button>
             <div className="relative">
               <button
                 onClick={() => setShowDropdown(!showDropdown)}
-                className="flex items-center gap-2 text-gray-700 dark:text-gray-200 hover:text-orange-500 transition"
+                className="flex items-center gap-2 text-purple-700 dark:text-purple-200 hover:text-pink-600 transition"
               >
                 {currentUser?.photoURL ? (
-                  <img src={currentUser.photoURL} alt="" className="w-8 h-8 rounded-full" />
+                  <img src={currentUser.photoURL} alt="" className="w-8 h-8 rounded-full border-2 border-purple-300" />
                 ) : (
-                  <div className="w-8 h-8 rounded-full bg-orange-500 flex items-center justify-center text-white font-semibold">
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-r from-pink-400 to-purple-400 flex items-center justify-center text-white font-semibold shadow-md">
                     {currentUser?.displayName?.[0] || 'U'}
                   </div>
                 )}

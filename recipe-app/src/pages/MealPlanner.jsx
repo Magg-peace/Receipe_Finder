@@ -6,6 +6,8 @@ import { FaPlus, FaTrash, FaUtensils, FaCalendarAlt, FaMagic, FaChevronLeft, FaC
 import { toast } from 'react-toastify';
 import { motion, AnimatePresence } from 'framer-motion';
 import { format, addDays, startOfWeek, isSameDay } from 'date-fns';
+import { trackWeekPlanned } from '../utils/challengeTracking';
+import { FloatingIcon, BouncyCard, FadeIn } from '../components/Animations';
 
 const MealPlanner = () => {
   const { user } = useAuth();
@@ -41,44 +43,130 @@ const MealPlanner = () => {
     try {
       const suggestions = [];
       const userProfile = JSON.parse(localStorage.getItem('userProfile') || '{}');
+      const onboardingPrefs = JSON.parse(localStorage.getItem('onboardingPreferences') || '{}');
+      const cuisinePreferences = userProfile?.cuisinePreferences || onboardingPrefs?.cuisinePreferences || [];
       
-      // Get recipes based on user preferences
-      if (userProfile?.cuisinePreferences && userProfile.cuisinePreferences.length > 0) {
-        for (const cuisine of userProfile.cuisinePreferences.slice(0, 2)) {
-          const results = await api.mealDB.filterByArea(cuisine);
-          if (results && results.length > 0) {
-            suggestions.push(...results.slice(0, 2));
+      // Get recipes based on user preferences with error handling
+      if (cuisinePreferences && cuisinePreferences.length > 0) {
+        for (const cuisine of cuisinePreferences.slice(0, 2)) {
+          try {
+            const results = await api.mealDB.filterByArea(cuisine);
+            if (results && results.length > 0) {
+              suggestions.push(...results.slice(0, 2).map((r, idx) => ({
+                id: `${r.idMeal}_${cuisine}_${idx}`,
+                idMeal: r.idMeal,
+                title: r.strMeal,
+                image: r.strMealThumb,
+                area: r.strArea,
+                category: r.strCategory
+              })));
+            }
+          } catch (err) {
+            console.log(`Skipping ${cuisine} due to network error`);
           }
         }
       }
       
-      // Add random recipes
-      for (let i = 0; i < 4; i++) {
-        const random = await api.mealDB.getRandomRecipe();
-        if (random) {
-          suggestions.push(random);
+      // Add random recipes with error handling
+      for (let i = 0; i < 6; i++) {
+        try {
+          const random = await api.mealDB.getRandomRecipe();
+          if (random) {
+            suggestions.push({
+              id: `${random.idMeal}_random_${i}`,
+              idMeal: random.idMeal,
+              title: random.strMeal,
+              image: random.strMealThumb,
+              area: random.strArea,
+              category: random.strCategory
+            });
+          }
+        } catch (err) {
+          console.log(`Skipping random recipe ${i} due to network error`);
         }
       }
       
-      setSuggestedRecipes(suggestions.slice(0, 12));
+      // Remove duplicates based on idMeal
+      const uniqueSuggestions = [];
+      const seenIds = new Set();
+      for (const recipe of suggestions) {
+        if (!seenIds.has(recipe.idMeal)) {
+          seenIds.add(recipe.idMeal);
+          uniqueSuggestions.push(recipe);
+        }
+      }
+      
+      setSuggestedRecipes(uniqueSuggestions.slice(0, 12));
     } catch (error) {
       console.error('Error loading suggested recipes:', error);
-      toast.error('Failed to load recipe suggestions');
+      // Set empty array instead of showing error to prevent blocking UI
+      setSuggestedRecipes([]);
     } finally {
       setLoading(false);
     }
   };
 
-  const addMealToPlan = (dateKey, mealType, recipe) => {
-    const newMeals = {
-      ...weekMeals,
-      [dateKey]: {
-        ...(weekMeals[dateKey] || {}),
-        [mealType]: recipe
+  const addMealToPlan = async (dateKey, mealType, recipe) => {
+    const recipeId = recipe.idMeal || recipe.id?.split('_')[0] || recipe.id;
+    
+    try {
+      // Fetch full recipe details to get ingredients
+      const fullRecipe = await api.mealDB.getRecipeById(recipeId);
+      
+      // Extract ingredients
+      const ingredients = [];
+      if (fullRecipe) {
+        for (let i = 1; i <= 20; i++) {
+          const ingredient = fullRecipe[`strIngredient${i}`];
+          const measure = fullRecipe[`strMeasure${i}`];
+          if (ingredient && ingredient.trim()) {
+            ingredients.push({
+              name: ingredient.trim(),
+              measure: measure ? measure.trim() : ''
+            });
+          }
+        }
       }
-    };
-    saveMeals(newMeals);
-    toast.success(`${recipe.title} added to meal plan`);
+      
+      const mealData = {
+        id: recipeId,
+        title: recipe.strMeal || recipe.title || recipe.name,
+        image: recipe.strMealThumb || recipe.image || recipe.thumbnail,
+        area: recipe.strArea || recipe.area || '',
+        category: recipe.strCategory || recipe.category || '',
+        ingredients: ingredients
+      };
+      
+      const newMeals = {
+        ...weekMeals,
+        [dateKey]: {
+          ...(weekMeals[dateKey] || {}),
+          [mealType]: mealData
+        }
+      };
+      saveMeals(newMeals);
+      toast.success(`🍽️ ${mealData.title} added to ${mealType}!`, { autoClose: 2000 });
+    } catch (error) {
+      console.error('Error adding meal:', error);
+      // Fallback without ingredients
+      const mealData = {
+        id: recipeId,
+        title: recipe.strMeal || recipe.title || recipe.name,
+        image: recipe.strMealThumb || recipe.image || recipe.thumbnail,
+        area: recipe.strArea || recipe.area || '',
+        category: recipe.strCategory || recipe.category || '',
+        ingredients: []
+      };
+      const newMeals = {
+        ...weekMeals,
+        [dateKey]: {
+          ...(weekMeals[dateKey] || {}),
+          [mealType]: mealData
+        }
+      };
+      saveMeals(newMeals);
+      toast.success(`🍽️ ${mealData.title} added to ${mealType}!`, { autoClose: 2000 });
+    }
   };
 
   const removeMeal = (dateKey, mealType) => {
@@ -120,31 +208,74 @@ const MealPlanner = () => {
         if (!newMeals[dateKey]['Breakfast']) {
           const breakfast = await api.mealDB.filterByCategory('Breakfast');
           if (breakfast && breakfast.length > 0) {
-            newMeals[dateKey]['Breakfast'] = breakfast[Math.floor(Math.random() * breakfast.length)];
+            const recipe = breakfast[Math.floor(Math.random() * breakfast.length)];
+            const fullRecipe = await api.mealDB.getRecipeById(recipe.idMeal);
+            const ingredients = [];
+            if (fullRecipe) {
+              for (let i = 1; i <= 20; i++) {
+                const ing = fullRecipe[`strIngredient${i}`];
+                const meas = fullRecipe[`strMeasure${i}`];
+                if (ing && ing.trim()) {
+                  ingredients.push({ name: ing.trim(), measure: meas ? meas.trim() : '' });
+                }
+              }
+            }
+            newMeals[dateKey]['Breakfast'] = {
+              id: recipe.idMeal,
+              title: recipe.strMeal,
+              image: recipe.strMealThumb,
+              area: recipe.strArea,
+              category: recipe.strCategory,
+              ingredients
+            };
           }
         }
         
         // Add lunch/dinner based on cuisine preferences
         for (const mealType of ['Lunch', 'Dinner']) {
           if (!newMeals[dateKey][mealType]) {
+            let recipe;
             if (userProfile.cuisinePreferences && userProfile.cuisinePreferences.length > 0) {
               const randomCuisine = userProfile.cuisinePreferences[Math.floor(Math.random() * userProfile.cuisinePreferences.length)];
               const recipes = await api.mealDB.filterByArea(randomCuisine);
               if (recipes && recipes.length > 0) {
-                newMeals[dateKey][mealType] = recipes[Math.floor(Math.random() * recipes.length)];
+                recipe = recipes[Math.floor(Math.random() * recipes.length)];
               }
             } else {
-              const random = await api.mealDB.getRandomRecipe();
-              if (random) {
-                newMeals[dateKey][mealType] = random;
+              recipe = await api.mealDB.getRandomRecipe();
+            }
+            
+            if (recipe) {
+              const fullRecipe = await api.mealDB.getRecipeById(recipe.idMeal);
+              const ingredients = [];
+              if (fullRecipe) {
+                for (let i = 1; i <= 20; i++) {
+                  const ing = fullRecipe[`strIngredient${i}`];
+                  const meas = fullRecipe[`strMeasure${i}`];
+                  if (ing && ing.trim()) {
+                    ingredients.push({ name: ing.trim(), measure: meas ? meas.trim() : '' });
+                  }
+                }
               }
+              newMeals[dateKey][mealType] = {
+                id: recipe.idMeal,
+                title: recipe.strMeal,
+                image: recipe.strMealThumb,
+                area: recipe.strArea,
+                category: recipe.strCategory,
+                ingredients
+              };
             }
           }
         }
       }
       
       saveMeals(newMeals);
-      toast.success('Week auto-filled with personalized meal suggestions!');
+      const result = trackWeekPlanned();
+      if (result.success) {
+        toast.success('Week auto-filled with personalized meal suggestions!');
+        toast.success(`🎉 +${result.pointsEarned} points earned for meal planning!`, { autoClose: 3000 });
+      }
     } catch (error) {
       console.error('Error auto-filling week:', error);
       toast.error('Failed to auto-fill week');

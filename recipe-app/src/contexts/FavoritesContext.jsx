@@ -1,4 +1,5 @@
 import { useState, useEffect, createContext, useContext } from 'react';
+import { trackFavoriteAdded } from '../utils/challengeTracking';
 
 const FavoritesContext = createContext();
 
@@ -16,6 +17,7 @@ export const FavoritesProvider = ({ children }) => {
 
   const addFavorite = (recipe) => {
     setFavorites(prev => [...prev, recipe]);
+    trackFavoriteAdded();
   };
 
   const removeFavorite = (recipeId) => {

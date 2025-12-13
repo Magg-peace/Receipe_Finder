@@ -7,17 +7,43 @@ import { usePantry } from '../contexts/PantryContext';
 import { useFavorites } from '../contexts/FavoritesContext';
 import { mealDBAPI } from '../services/api';
 import { FaFire, FaStar, FaClock, FaLeaf } from 'react-icons/fa';
+import { FloatingIcons } from '../components/Animations';
+import { useTheme } from '../contexts/ThemeContext';
 
 const Home = () => {
   const navigate = useNavigate();
   const { pantry } = usePantry();
   const { favorites } = useFavorites();
+  const { ageGroup } = useTheme();
   const [featuredRecipes, setFeaturedRecipes] = useState([]);
   const [trendingRecipes, setTrendingRecipes] = useState([]);
   const [recommendedRecipes, setRecommendedRecipes] = useState([]);
   const [pantryRecipes, setPantryRecipes] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // Age-based gradient colors
+  const getThemeGradient = () => {
+    switch (ageGroup) {
+      case 'kids': return 'from-pink-100 to-yellow-100';
+      case 'teens': return 'from-purple-100 to-blue-100';
+      case 'women': return 'from-pink-100 to-rose-100';
+      case 'adults': return 'from-teal-100 to-green-100';
+      case 'seniors': return 'from-blue-100 to-cyan-100';
+      default: return 'from-orange-50 to-red-50';
+    }
+  };
+
+  const getThemeAccent = () => {
+    switch (ageGroup) {
+      case 'kids': return 'text-pink-500';
+      case 'teens': return 'text-purple-500';
+      case 'women': return 'text-rose-500';
+      case 'adults': return 'text-teal-500';
+      case 'seniors': return 'text-blue-500';
+      default: return 'text-orange-500';
+    }
+  };
 
   useEffect(() => {
     const fetchHomeData = async () => {
@@ -51,22 +77,52 @@ const Home = () => {
   }, [pantry]);
 
   const getPersonalizedRecipes = (recipes) => {
-    // Get user preferences from localStorage
-    const dietPref = JSON.parse(localStorage.getItem('dietaryPreferences') || '[]');
-    const cuisinePref = JSON.parse(localStorage.getItem('cuisinePreferences') || '[]');
+    // Get user preferences from localStorage - check all possible sources
+    const userProfile = JSON.parse(localStorage.getItem('userProfile') || '{}');
+    const onboardingPrefs = JSON.parse(localStorage.getItem('onboardingPreferences') || '{}');
+    const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
     
-    // Simple personalization based on preferences and favorites
+    // Merge all preference sources
+    const dietPref = userProfile.dietaryPreferences || 
+                     onboardingPrefs.dietaryPreferences || 
+                     currentUser.dietaryPreferences || [];
+    const cuisinePref = userProfile.cuisinePreferences || 
+                       onboardingPrefs.cuisinePreferences || 
+                       currentUser.cuisinePreferences || [];
+    
+    console.log('Dietary Preferences:', dietPref);
+    console.log('Cuisine Preferences:', cuisinePref);
+    
+    // If no preferences, return recipes as is
+    if (dietPref.length === 0 && cuisinePref.length === 0) {
+      return recipes;
+    }
+    
+    // Personalization based on preferences
     return recipes.sort((a, b) => {
       let scoreA = 0;
       let scoreB = 0;
       
       // Boost score if cuisine matches preference
-      if (cuisinePref.includes(a.strArea)) scoreA += 2;
-      if (cuisinePref.includes(b.strArea)) scoreB += 2;
+      if (a.strArea && cuisinePref.includes(a.strArea)) scoreA += 3;
+      if (b.strArea && cuisinePref.includes(b.strArea)) scoreB += 3;
       
       // Boost score if category matches diet
-      if (dietPref.some(pref => a.strCategory?.toLowerCase().includes(pref.toLowerCase()))) scoreA += 1;
-      if (dietPref.some(pref => b.strCategory?.toLowerCase().includes(pref.toLowerCase()))) scoreB += 1;
+      if (a.strCategory && dietPref.some(pref => 
+        a.strCategory.toLowerCase().includes(pref.toLowerCase()) ||
+        pref.toLowerCase().includes(a.strCategory.toLowerCase())
+      )) scoreA += 2;
+      if (b.strCategory && dietPref.some(pref => 
+        b.strCategory.toLowerCase().includes(pref.toLowerCase()) ||
+        pref.toLowerCase().includes(b.strCategory.toLowerCase())
+      )) scoreB += 2;
+      
+      // Boost vegetarian recipes if user is vegetarian/vegan
+      const isVegUser = dietPref.some(p => ['Vegetarian', 'Vegan'].includes(p));
+      if (isVegUser) {
+        if (a.strCategory === 'Vegetarian' || a.strCategory === 'Vegan') scoreA += 2;
+        if (b.strCategory === 'Vegetarian' || b.strCategory === 'Vegan') scoreB += 2;
+      }
       
       return scoreB - scoreA;
     });
@@ -88,12 +144,15 @@ const Home = () => {
   };
 
   return (
-    <div>
+    <div className="relative">
+      {/* Floating Food Icons */}
+      <FloatingIcons />
+      
       {/* Hero Section */}
-      <div className="text-center mb-12 py-8 bg-gradient-to-r from-orange-50 to-red-50 dark:from-gray-800 dark:to-gray-900 rounded-2xl px-6">
+      <div className={`relative z-10 text-center mb-12 py-8 bg-gradient-to-r ${getThemeGradient()} rounded-2xl px-6`}>
         <h1 className="text-4xl md:text-6xl font-bold text-gray-900 dark:text-white mb-4">
           Find Your Next
-          <span className="text-orange-500"> Delicious</span> Meal
+          <span className={getThemeAccent()}> Delicious</span> Meal
         </h1>
         <p className="text-lg md:text-xl text-gray-600 dark:text-gray-300 mb-8 max-w-2xl mx-auto">
           Discover thousands of recipes from around the world with AI-powered search and personalized recommendations

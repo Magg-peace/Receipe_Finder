@@ -1,13 +1,31 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { useTheme } from '../contexts/ThemeContext';
 import { FaTrophy, FaMedal, FaStar, FaFire, FaCrown, FaAward } from 'react-icons/fa';
 import { toast } from 'react-toastify';
+import { FloatingIcon, BouncyCard, FadeIn } from '../components/Animations';
 
 const Challenges = () => {
-  const { userProfile, updateUserProfile } = useAuth();
+  const { user } = useAuth();
+  const { ageGroup } = useTheme();
+  const [userProfile, setUserProfile] = useState({});
   const [activeChallenges, setActiveChallenges] = useState([]);
   const [completedChallenges, setCompletedChallenges] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
+
+  // Age-based gradient colors
+  const getThemeColors = () => {
+    switch (ageGroup) {
+      case 'kids': return { from: 'from-pink-400', to: 'to-yellow-500', accent: 'pink' };
+      case 'teens': return { from: 'from-purple-400', to: 'to-blue-500', accent: 'purple' };
+      case 'women': return { from: 'from-pink-400', to: 'to-rose-500', accent: 'rose' };
+      case 'adults': return { from: 'from-teal-400', to: 'to-green-500', accent: 'teal' };
+      case 'seniors': return { from: 'from-blue-400', to: 'to-cyan-500', accent: 'blue' };
+      default: return { from: 'from-orange-400', to: 'to-orange-600', accent: 'orange' };
+    }
+  };
+
+  const themeColors = getThemeColors();
 
   const allChallenges = [
     {
@@ -131,8 +149,37 @@ const Challenges = () => {
   ];
 
   useEffect(() => {
-    loadChallenges();
-    loadLeaderboard();
+    // Load user profile from localStorage
+    const stored = localStorage.getItem('userProfile');
+    if (stored) {
+      setUserProfile(JSON.parse(stored));
+    } else {
+      // Initialize default profile
+      const defaultProfile = {
+        points: 0,
+        level: 1,
+        badges: [],
+        recipesTried: 0,
+        cuisinesTried: 0,
+        totalFavorites: 0,
+        weeksPlanned: 0,
+        healthyRecipes: 0,
+        recipesShared: 0,
+        pantryItems: 0,
+        streak: 0,
+        wasteReduction: 0,
+        displayName: user?.email?.split('@')[0] || 'Guest'
+      };
+      localStorage.setItem('userProfile', JSON.stringify(defaultProfile));
+      setUserProfile(defaultProfile);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (userProfile && Object.keys(userProfile).length > 0) {
+      loadChallenges();
+      loadLeaderboard();
+    }
   }, [userProfile]);
 
   const loadChallenges = () => {
@@ -167,13 +214,17 @@ const Challenges = () => {
       const newPoints = (userProfile?.points || 0) + challenge.points;
       const newLevel = Math.floor(newPoints / 500) + 1;
       
-      await updateUserProfile({
+      const updatedProfile = {
+        ...userProfile,
         points: newPoints,
         level: newLevel,
         badges: [...(userProfile?.badges || []), challenge.badge]
-      });
+      };
+      
+      localStorage.setItem('userProfile', JSON.stringify(updatedProfile));
+      setUserProfile(updatedProfile);
 
-      toast.success(`🎉 Challenge completed! +${challenge.points} points`);
+      toast.success(`🎉 Challenge completed! +${challenge.points} points`, { autoClose: 3000 });
       loadChallenges();
     }
   };
@@ -202,53 +253,72 @@ const Challenges = () => {
   const nextBadge = getNextBadge();
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-7xl">
-      <div className="mb-8">
-        <h1 className="text-4xl font-bold text-gray-900 mb-2">Challenges & Achievements</h1>
-        <p className="text-gray-600">Complete challenges, earn badges, and climb the leaderboard!</p>
+    <div className="container mx-auto px-4 py-8 max-w-7xl relative">
+      {/* Floating Trophy Icons */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <FloatingIcon emoji="🏆" delay={0} duration={20} />
+        <FloatingIcon emoji="🥇" delay={4} duration={18} />
+        <FloatingIcon emoji="⭐" delay={8} duration={22} />
+        <FloatingIcon emoji="🎯" delay={12} duration={19} />
       </div>
+      
+      <div className="relative z-10">
+        <FadeIn>
+          <div className="mb-8">
+            <h1 className="text-4xl font-bold text-gray-900 mb-2">Challenges & Achievements</h1>
+            <p className="text-gray-600">Complete challenges, earn badges, and climb the leaderboard!</p>
+          </div>
+        </FadeIn>
 
-      {/* Current Status */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <div className={`bg-gradient-to-br ${currentBadge.color} rounded-xl p-6 text-white`}>
-          <div className="text-5xl mb-2">{currentBadge.icon}</div>
-          <h3 className="text-xl font-bold mb-1">Current Rank</h3>
-          <p className="text-2xl font-bold">{currentBadge.name}</p>
-        </div>
+        {/* Current Status */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+          <BouncyCard>
+            <div className={`bg-gradient-to-br ${currentBadge.color} rounded-xl p-6 text-white shadow-xl`}>
+              <div className="text-5xl mb-2">{currentBadge.icon}</div>
+              <h3 className="text-xl font-bold mb-1">Current Rank</h3>
+              <p className="text-2xl font-bold">{currentBadge.name}</p>
+            </div>
+          </BouncyCard>
 
-        <div className="bg-gradient-to-br from-green-400 to-green-600 rounded-xl p-6 text-white">
-          <FaStar className="text-4xl mb-2" />
-          <h3 className="text-xl font-bold mb-1">Total Points</h3>
-          <p className="text-3xl font-bold">{userProfile?.points || 0}</p>
-        </div>
+          <BouncyCard>
+            <div className={`bg-gradient-to-br ${themeColors.from} ${themeColors.to} rounded-xl p-6 text-white shadow-xl`}>
+              <FaStar className="text-4xl mb-2" />
+              <h3 className="text-xl font-bold mb-1">Total Points</h3>
+              <p className="text-3xl font-bold">{userProfile?.points || 0}</p>
+            </div>
+          </BouncyCard>
 
-        <div className="bg-gradient-to-br from-purple-400 to-purple-600 rounded-xl p-6 text-white">
-          <FaCrown className="text-4xl mb-2" />
-          <h3 className="text-xl font-bold mb-1">Level</h3>
-          <p className="text-3xl font-bold">{userProfile?.level || 1}</p>
+          <BouncyCard>
+            <div className={`bg-gradient-to-br ${themeColors.from} ${themeColors.to} rounded-xl p-6 text-white shadow-xl`}>
+              <FaCrown className="text-4xl mb-2" />
+              <h3 className="text-xl font-bold mb-1">Level</h3>
+              <p className="text-3xl font-bold">{userProfile?.level || 1}</p>
+            </div>
+          </BouncyCard>
         </div>
-      </div>
 
       {/* Next Badge Progress */}
       {nextBadge && (
-        <div className="bg-white rounded-xl shadow-lg p-6 mb-8">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="text-lg font-bold text-gray-900">Next Achievement</h3>
-              <p className="text-gray-600">{nextBadge.name} - {nextBadge.points} points required</p>
+        <FadeIn delay={0.2}>
+          <div className="bg-white rounded-xl shadow-lg p-6 mb-8">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">Next Achievement</h3>
+                <p className="text-gray-600">{nextBadge.name} - {nextBadge.points} points required</p>
+              </div>
+              <div className="text-4xl">{nextBadge.icon}</div>
             </div>
-            <div className="text-4xl">{nextBadge.icon}</div>
+            <div className="w-full bg-gray-200 rounded-full h-4">
+              <div
+                className={`bg-gradient-to-r ${themeColors.from} ${themeColors.to} h-4 rounded-full transition-all`}
+                style={{ width: `${Math.min(((userProfile?.points || 0) / nextBadge.points) * 100, 100)}%` }}
+              ></div>
+            </div>
+            <p className="text-sm text-gray-600 mt-2">
+              {nextBadge.points - (userProfile?.points || 0)} points to go!
+            </p>
           </div>
-          <div className="w-full bg-gray-200 rounded-full h-4">
-            <div
-              className={`bg-gradient-to-r ${nextBadge.color} h-4 rounded-full transition-all`}
-              style={{ width: `${Math.min(((userProfile?.points || 0) / nextBadge.points) * 100, 100)}%` }}
-            ></div>
-          </div>
-          <p className="text-sm text-gray-600 mt-2">
-            {nextBadge.points - (userProfile?.points || 0)} points to go!
-          </p>
-        </div>
+        </FadeIn>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -257,33 +327,37 @@ const Challenges = () => {
           <div>
             <h2 className="text-2xl font-bold text-gray-900 mb-4">Active Challenges</h2>
             <div className="space-y-4">
-              {activeChallenges.map(challenge => (
-                <div key={challenge.id} className="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex items-start gap-4">
-                      <div className="text-4xl">{challenge.badge}</div>
+              {activeChallenges.map((challenge, index) => (
+                <FadeIn key={challenge.id} delay={index * 0.1}>
+                  <BouncyCard>
+                    <div className="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition">
+                      <div className="flex items-start justify-between mb-4">
+                        <div className="flex items-start gap-4">
+                          <div className="text-4xl">{challenge.badge}</div>
+                          <div>
+                            <h3 className="text-lg font-bold text-gray-900">{challenge.title}</h3>
+                            <p className="text-gray-600 text-sm mb-2">{challenge.description}</p>
+                            <span className={`inline-block px-3 py-1 bg-${themeColors.accent}-100 text-${themeColors.accent}-600 rounded-full text-xs font-semibold`}>
+                              +{challenge.points} points
+                            </span>
+                          </div>
+                        </div>
+                      </div>
                       <div>
-                        <h3 className="text-lg font-bold text-gray-900">{challenge.title}</h3>
-                        <p className="text-gray-600 text-sm mb-2">{challenge.description}</p>
-                        <span className="inline-block px-3 py-1 bg-orange-100 text-orange-600 rounded-full text-xs font-semibold">
-                          +{challenge.points} points
-                        </span>
+                        <div className="flex justify-between text-sm text-gray-600 mb-2">
+                          <span>Progress</span>
+                          <span>{challenge.progress} / {challenge.requirement}</span>
+                        </div>
+                        <div className="w-full bg-gray-200 rounded-full h-3">
+                          <div
+                            className={`bg-gradient-to-r ${themeColors.from} ${themeColors.to} h-3 rounded-full transition-all`}
+                            style={{ width: `${Math.min((challenge.progress / challenge.requirement) * 100, 100)}%` }}
+                          ></div>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-sm text-gray-600 mb-2">
-                      <span>Progress</span>
-                      <span>{challenge.progress} / {challenge.requirement}</span>
-                    </div>
-                    <div className="w-full bg-gray-200 rounded-full h-3">
-                      <div
-                        className="bg-gradient-to-r from-orange-400 to-orange-600 h-3 rounded-full transition-all"
-                        style={{ width: `${Math.min((challenge.progress / challenge.requirement) * 100, 100)}%` }}
-                      ></div>
-                    </div>
-                  </div>
-                </div>
+                  </BouncyCard>
+                </FadeIn>
               ))}
             </div>
           </div>
@@ -347,6 +421,7 @@ const Challenges = () => {
             </div>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );
